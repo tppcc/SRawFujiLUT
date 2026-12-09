@@ -1,8 +1,8 @@
-"""SRawFijiLUT: Sony raw -> scene-linear reflectance (F-Gamut) -> F-Log2 -> 3D LUT.
+"""SRawFujiLUT: Sony raw -> scene-linear reflectance (F-Gamut) -> F-Log2 -> 3D LUT.
 
 Public API
 ----------
->>> from srawfijilut import PipelineConfig, process
+>>> from srawfujilut import PipelineConfig, process
 >>> cfg = PipelineConfig(cube="FLog2_to_REALA-ACE.cube", grey=0.11)
 >>> result = process("DSC01234.ARW", cfg)
 """

@@ -24,7 +24,7 @@ def to_uint16(img01) -> np.ndarray:
 
 
 def write_tiff(path, img01, icc: bytes | None = None, orientation: int = 1,
-               software: str = "SRawFijiLUT", description: str = "",
+               software: str = "SRawFujiLUT", description: str = "",
                make: str = "", model: str = "") -> None:
     extra = [(274, 3, 1, orientation, True)]
     if make:
@@ -37,7 +37,7 @@ def write_tiff(path, img01, icc: bytes | None = None, orientation: int = 1,
 
 
 def write_linear_dng(path, fgamut_linear, orientation: int = 1, make: str = "Unknown",
-                     model: str = "Camera", software: str = "SRawFijiLUT") -> None:
+                     model: str = "Camera", software: str = "SRawFujiLUT") -> None:
     """LinearRaw DNG of linear F-Gamut (D65); 1.0 = WhiteLevel = sensor clip.
 
     ColorMatrix1 = XYZ -> F-Gamut with D65 calibration and AsShotNeutral (1,1,1), so any

@@ -120,5 +120,5 @@ def converted_dng(raw, converter=None, keep_dir=None, **kw):
     if keep_dir is not None:
         yield convert(raw, converter, out_dir=keep_dir, **kw)
         return
-    with tempfile.TemporaryDirectory(prefix="srawfijilut_dng_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="srawfujilut_dng_") as tmp:
         yield convert(raw, converter, out_dir=tmp, reuse=False, **kw)

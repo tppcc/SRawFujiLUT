@@ -5,8 +5,8 @@ import numpy as np
 import pytest
 
 from conftest import lut_reference
-from srawfijilut.cube import apply_tetrahedral, read_cube, write_cube
-from srawfijilut.icc import make_icc
+from srawfujilut.cube import apply_tetrahedral, read_cube, write_cube
+from srawfujilut.icc import make_icc
 
 
 def test_fuji_header_and_missing_final_newline(fuji_style_cube):

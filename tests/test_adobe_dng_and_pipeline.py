@@ -7,10 +7,10 @@ import numpy as np
 import pytest
 import tifffile
 
-from srawfijilut import adobe_dng
-from srawfijilut.cli import main
-from srawfijilut.flog2 import flog2_encode
-from srawfijilut.pipeline import PipelineConfig, measure_grey, process
+from srawfujilut import adobe_dng
+from srawfujilut.cli import main
+from srawfujilut.flog2 import flog2_encode
+from srawfujilut.pipeline import PipelineConfig, measure_grey, process
 
 GREY = 10 / 78
 

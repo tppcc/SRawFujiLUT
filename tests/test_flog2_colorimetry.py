@@ -2,9 +2,9 @@ import colour
 import numpy as np
 from colour.models import log_encoding_FLog2
 
-from srawfijilut.colorimetry import (D50_xy, D65_xy, XYZ_FROM_FGAMUT, bradford,
+from srawfujilut.colorimetry import (D50_xy, D65_xy, XYZ_FROM_FGAMUT, bradford,
                                      cam_to_fgamut_from_colormatrix, xy_to_XYZ, xy_to_cct)
-from srawfijilut.flog2 import FLOG2_MAX_REFLECTANCE, flog2_decode, flog2_encode
+from srawfujilut.flog2 import FLOG2_MAX_REFLECTANCE, flog2_decode, flog2_encode
 
 
 def test_flog2_matches_fujifilm_table():

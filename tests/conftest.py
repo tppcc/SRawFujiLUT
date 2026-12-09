@@ -9,10 +9,10 @@ import numpy as np
 import pytest
 import tifffile
 
-from srawfijilut.colorimetry import (D50_xy, D65_xy, FGAMUT_FROM_XYZ, XYZ_FROM_FGAMUT, bradford,
+from srawfujilut.colorimetry import (D50_xy, D65_xy, FGAMUT_FROM_XYZ, XYZ_FROM_FGAMUT, bradford,
                                      rgb_to_xyz_matrix, BT709_PRIMARIES, xy_to_XYZ)
-from srawfijilut.flog2 import flog2_decode
-from srawfijilut.writers import _srational, write_linear_dng
+from srawfujilut.flog2 import flog2_decode
+from srawfujilut.writers import _srational, write_linear_dng
 
 STD_A_xy = np.array([0.44757, 0.40745])
 
@@ -96,7 +96,7 @@ def fgamut_scene(tmp_path):
     img[5:15, 5:20] = (0.30, 0.08, 0.05)
     img[45:55, 70:85] = (0.04, 0.06, 0.25)
     path = tmp_path / "scene.dng"
-    write_linear_dng(path, img, 1, "SRawFijiLUT", "Synthetic", "test")  # unknown model: LibRaw must use the DNG ColorMatrix
+    write_linear_dng(path, img, 1, "SRawFujiLUT", "Synthetic", "test")  # unknown model: LibRaw must use the DNG ColorMatrix
     return path, img
 
 
@@ -106,7 +106,7 @@ def fgamut_camera_profile(tmp_path):
     C = FGAMUT_FROM_XYZ
     fms = [ideal_forward_matrix(C, STD_A_xy), ideal_forward_matrix(C, D65_xy)]
     return write_profile_dng(tmp_path / "template.dng", [C, C], [17, 21], fms, [1, 1, 1],
-                             unique_model="SRawFijiLUT Synthetic")
+                             unique_model="SRawFujiLUT Synthetic")
 
 
 # ------------------------------------------------------------------ fake converter

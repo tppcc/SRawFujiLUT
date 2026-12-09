@@ -1,4 +1,4 @@
-# SRawFijiLUT
+# SRawFujiLUT
 
 Sony raw (ARW) → scene-linear reflectance in F-Gamut → Fujifilm F-Log2 → Fujifilm 3D LUT
 (e.g. `FLog2_to_REALA-ACE.cube`) → 16-bit TIFF with ICC + copied metadata, optionally a
@@ -21,22 +21,22 @@ Optional external tools: **exiftool** (metadata copy) and **Adobe DNG Converter*
 
 ```bash
 # 1. calibrate once per camera (and ideally per ISO): spot-metered grey card, 0 EV
-srawfijilut measure card.ARW --roi 0.4,0.4,0.6,0.6 --adobe-dng "/Applications/Adobe DNG Converter.app"
+srawfujilut measure card.ARW --roi 0.4,0.4,0.6,0.6 --adobe-dng "/Applications/Adobe DNG Converter.app"
 #    -> use --grey 0.1xxxx
 
 # 2. process
-srawfijilut process DSC*.ARW --cube FLog2_to_REALA-ACE.cube --grey 0.1xxxx \
+srawfujilut process DSC*.ARW --cube FLog2_to_REALA-ACE.cube --grey 0.1xxxx \
     --adobe-dng "/Applications/Adobe DNG Converter.app" --keep-dng dng_cache \
     -o rendered --flog2 --scene-dng
 
 # inspect the colour profile Adobe wrote for the camera
-srawfijilut inspect-dng dng_cache/DSC01234.dng
+srawfujilut inspect-dng dng_cache/DSC01234.dng
 ```
 
 Python API:
 
 ```python
-from srawfijilut import PipelineConfig, process
+from srawfujilut import PipelineConfig, process
 cfg = PipelineConfig(cube="FLog2_to_REALA-ACE.cube", grey=0.11, ev=2.0,
                      adobe_dng="/Applications/Adobe DNG Converter.app", write_flog2=True)
 result = process("DSC01234.ARW", cfg)       # result.matrix, result.white_xy, result.outputs
@@ -59,7 +59,7 @@ ProfileHueSatMap / LookTable / tone curve are deliberately **not** applied: they
 rendering, and the look here comes from the Fujifilm LUT. BaselineExposure is ignored because
 exposure is fixed by the grey-card calibration.
 
-Adobe DNG Converter CLI notes handled by `srawfijilut.adobe_dng`: fully qualified paths,
+Adobe DNG Converter CLI notes handled by `srawfujilut.adobe_dng`: fully qualified paths,
 output directory must exist, silent failures (detected and reported), possible early
 return on Windows (we wait until the DNG exists, is size-stable and parses). Options used:
 `-c -p0`. Default locations searched for `--adobe-dng` without a value:
@@ -89,7 +89,7 @@ to match the stored (unrotated) pixels.
 ## Layout
 
 ```
-src/srawfijilut/
+src/srawfujilut/
   colorimetry.py  primaries, Bradford, CCT, LibRaw/ForwardMatrix → F-Gamut
   dng_profile.py  DNG colour tags + DNG-spec camera→PCS (dual illuminant)
   adobe_dng.py    Adobe DNG Converter CLI wrapper
@@ -100,7 +100,7 @@ src/srawfijilut/
   writers.py      TIFF and LinearRaw DNG
   metadata.py     exiftool metadata copy
   pipeline.py     PipelineConfig, process(), measure_grey()
-  cli.py          `srawfijilut` command
+  cli.py          `srawfujilut` command
 tests/            pytest suite (synthetic cameras, fake Adobe converter, end-to-end)
 ```
 

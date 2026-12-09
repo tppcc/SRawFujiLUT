@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 
 #: ISO 12232 saturation-based ISO: metered 18 % grey sits at 10/78 of clip (-2.96 EV)
 ISO12232_GREY = 10.0 / 78.0
-SOFTWARE = "SRawFijiLUT"
+SOFTWARE = "SRawFujiLUT"
 
 
 @dataclass

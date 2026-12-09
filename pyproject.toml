@@ -3,7 +3,7 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "SRawFijiLUT"
+name = "SRawFujiLUT"
 version = "0.1.0"
 description = "Sony raw (ARW) -> scene-linear reflectance (F-Gamut) -> F-Log2 -> Fujifilm 3D LUT -> TIFF / linear DNG"
 readme = "README.md"
@@ -20,7 +20,7 @@ dependencies = [
 test = ["pytest>=7", "pillow>=9"]
 
 [project.scripts]
-srawfijilut = "srawfijilut.cli:main"
+srawfujilut = "srawfujilut.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

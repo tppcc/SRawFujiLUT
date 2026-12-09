@@ -3,9 +3,9 @@ import numpy as np
 import pytest
 
 from conftest import CAMERA_C, STD_A_xy, ideal_forward_matrix, write_profile_dng
-from srawfijilut.colorimetry import (D65_xy, FGAMUT_FROM_XYZ, XYZ_to_xy, bradford, xy_to_XYZ,
+from srawfujilut.colorimetry import (D65_xy, FGAMUT_FROM_XYZ, XYZ_to_xy, bradford, xy_to_XYZ,
                                      xy_to_cct)
-from srawfijilut.dng_profile import DngColorProfile
+from srawfujilut.dng_profile import DngColorProfile
 
 
 def _scene_through_pipeline(profile, white_xy, surfaces_XYZ):
@@ -74,7 +74,7 @@ def test_ideal_camera_gives_adapted_colorimetry(tmp_path, surfaces, white, drop_
 
 def test_forward_matrix_blend_matches_dng_spec(ideal_profile_dng):
     """At 4000 K: CameraToPCS = Normalize(g FM1 + (1-g) FM2) * diag(1/neutral)."""
-    from srawfijilut.colorimetry import D50_XYZ_ICC, D50_xy
+    from srawfujilut.colorimetry import D50_XYZ_ICC, D50_xy
 
     p = DngColorProfile.from_dng(ideal_profile_dng)
     W = np.array([0.3805, 0.3768])

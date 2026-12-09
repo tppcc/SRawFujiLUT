@@ -1,4 +1,4 @@
-"""Command line interface: ``srawfijilut {process,measure,inspect-dng}``."""
+"""Command line interface: ``srawfujilut {process,measure,inspect-dng}``."""
 from __future__ import annotations
 
 import argparse
@@ -20,8 +20,8 @@ colour sources (highest priority first)
   (default)                       LibRaw's built-in Adobe ColorMatrix (D65 only)
 
 examples
-  srawfijilut measure card.ARW --roi 0.4,0.4,0.6,0.6 --adobe-dng "/Applications/Adobe DNG Converter.app"
-  srawfijilut process *.ARW --cube FLog2_to_REALA-ACE.cube --grey 0.11 --ev 2 \\
+  srawfujilut measure card.ARW --roi 0.4,0.4,0.6,0.6 --adobe-dng "/Applications/Adobe DNG Converter.app"
+  srawfujilut process *.ARW --cube FLog2_to_REALA-ACE.cube --grey 0.11 --ev 2 \\
       --adobe-dng "/Applications/Adobe DNG Converter.app" --keep-dng dng_cache --flog2
 """
 
@@ -58,7 +58,7 @@ def _config(a) -> PipelineConfig:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="srawfijilut", epilog=EPILOG,
+    p = argparse.ArgumentParser(prog="srawfujilut", epilog=EPILOG,
                                 formatter_class=argparse.RawDescriptionHelpFormatter,
                                 description="Sony raw -> F-Gamut reflectance -> F-Log2 -> 3D LUT")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
