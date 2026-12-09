@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "SRawFijiLUT"
+version = "0.1.0"
+description = "Sony raw (ARW) -> scene-linear reflectance (F-Gamut) -> F-Log2 -> Fujifilm 3D LUT -> TIFF / linear DNG"
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [{ name = "Pak Yuen (Cornelius) Tai" }]
+dependencies = [
+    "numpy>=1.22",
+    "rawpy>=0.18",
+    "tifffile>=2022.5.4",
+    "colour-science>=0.4.3",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7", "pillow>=9"]
+
+[project.scripts]
+srawfijilut = "srawfijilut.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = ["ignore::DeprecationWarning", "ignore::UserWarning:colour"]

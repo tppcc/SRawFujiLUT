@@ -1,0 +1,128 @@
+# SRawFijiLUT
+
+Sony raw (ARW) → scene-linear reflectance in F-Gamut → Fujifilm F-Log2 → Fujifilm 3D LUT
+(e.g. `FLog2_to_REALA-ACE.cube`) → 16-bit TIFF with ICC + copied metadata, optionally a
+scene-referred linear DNG.
+
+```
+ARW ─LibRaw─▶ WB'd camera RGB ─M─▶ F-Gamut linear ─×k─▶ reflectance ─F-Log2─▶ CV/1023 ─.cube─▶ BT.709 display
+     (black, white level,      (camera→XYZ→     (k = 0.18/grey·2^EV)     (Fujifilm data sheet)  (tetrahedral)
+      demosaic, no matrix)      Bradford→BT.2020)
+```
+
+## Install
+
+```bash
+python -m pip install -e ".[test]"     # numpy, rawpy, tifffile, colour-science (+ pytest, pillow)
+```
+Optional external tools: **exiftool** (metadata copy) and **Adobe DNG Converter** (ForwardMatrix colour).
+
+## Usage
+
+```bash
+# 1. calibrate once per camera (and ideally per ISO): spot-metered grey card, 0 EV
+srawfijilut measure card.ARW --roi 0.4,0.4,0.6,0.6 --adobe-dng "/Applications/Adobe DNG Converter.app"
+#    -> use --grey 0.1xxxx
+
+# 2. process
+srawfijilut process DSC*.ARW --cube FLog2_to_REALA-ACE.cube --grey 0.1xxxx \
+    --adobe-dng "/Applications/Adobe DNG Converter.app" --keep-dng dng_cache \
+    -o rendered --flog2 --scene-dng
+
+# inspect the colour profile Adobe wrote for the camera
+srawfijilut inspect-dng dng_cache/DSC01234.dng
+```
+
+Python API:
+
+```python
+from srawfijilut import PipelineConfig, process
+cfg = PipelineConfig(cube="FLog2_to_REALA-ACE.cube", grey=0.11, ev=2.0,
+                     adobe_dng="/Applications/Adobe DNG Converter.app", write_flog2=True)
+result = process("DSC01234.ARW", cfg)       # result.matrix, result.white_xy, result.outputs
+```
+
+## Colour sources (camera RGB → F-Gamut)
+
+| option | matrices | white balance | notes |
+|---|---|---|---|
+| `--adobe-dng [PATH]` | ColorMatrix1/2 + ForwardMatrix1/2 of the converted DNG | AsShotNeutral of that DNG | most accurate; one conversion per file (`--keep-dng` caches) |
+| `--profile-dng FILE` | same tags, read once from any DNG of the same camera model | each raw's as-shot WB | fast for batches |
+| `--forward-matrix m11,…,m33` | one fixed ForwardMatrix (D50) | as-shot | for custom profiles |
+| *(default)* | LibRaw's built-in Adobe ColorMatrix (D65 only) | as-shot | no external tools |
+
+The DNG path follows the DNG specification as implemented in the Adobe DNG SDK
+(`dng_color_spec`): white point from AsShotNeutral by fixed-point iteration, illuminant
+weighting linear in 1/CCT (Robertson), `CameraToPCS = FM · D · (AB·CC)⁻¹`
+(ColorMatrix fallback when no ForwardMatrix), then Bradford PCS-D50 → D65 and XYZ → F-Gamut.
+ProfileHueSatMap / LookTable / tone curve are deliberately **not** applied: they are Adobe's
+rendering, and the look here comes from the Fujifilm LUT. BaselineExposure is ignored because
+exposure is fixed by the grey-card calibration.
+
+Adobe DNG Converter CLI notes handled by `srawfijilut.adobe_dng`: fully qualified paths,
+output directory must exist, silent failures (detected and reported), possible early
+return on Windows (we wait until the DNG exists, is size-stable and parses). Options used:
+`-c -p0`. Default locations searched for `--adobe-dng` without a value:
+`/Applications/Adobe DNG Converter.app`, `C:\Program Files\Adobe\Adobe DNG Converter\Adobe DNG Converter.exe`.
+On Linux point `--adobe-dng` at a wrapper script that runs the Windows build through wine.
+
+## Exposure → reflectance
+
+F-Log2 takes reflectance (18 % grey = 0.18). Raw data only becomes reflectance with one
+anchor: `--grey` = F-Gamut linear value of a correctly metered 18 % card (1.0 = clip of the
+WB-reference channel). Default 10/78 = 0.128 is the ISO 12232 saturation-ISO placement
+(grey 2.96 EV below clip); Sony rates ISO via SOS/REI, so measure it. F-Log2 encodes up to
+reflectance 58.25 (+8.3 EV over grey), so for more highlight room shoot at negative
+compensation and restore with `--ev`, the same trick as Fujifilm's high minimum F-Log2 ISO.
+
+## Outputs
+
+* `<stem>_<LUT title>.tif` – LUT result, 16-bit, ICC with BT.709 primaries and pure gamma
+  (`--gamma`, default 2.4 ≈ BT.1886). Display-referred: keep it in TIFF, not DNG.
+* `<stem>_FLog2.tif` (`--flog2`) – F-Log2/F-Gamut code values for grading elsewhere.
+* `<stem>_FGamut_linear.dng` (`--scene-dng`) – LinearRaw DNG of linear F-Gamut
+  (ColorMatrix1 = XYZ→BT.2020, D65), readable by raw converters.
+
+Metadata (EXIF, XMP, IPTC, GPS, MakerNotes) is copied with exiftool; Orientation is written
+to match the stored (unrotated) pixels.
+
+## Layout
+
+```
+src/srawfijilut/
+  colorimetry.py  primaries, Bradford, CCT, LibRaw/ForwardMatrix → F-Gamut
+  dng_profile.py  DNG colour tags + DNG-spec camera→PCS (dual illuminant)
+  adobe_dng.py    Adobe DNG Converter CLI wrapper
+  decode.py       LibRaw decode to linear WB'd camera RGB
+  flog2.py        F-Log2 encode/decode
+  cube.py         .cube reader/writer, tetrahedral interpolation
+  icc.py          ICC v2 matrix/TRC profile
+  writers.py      TIFF and LinearRaw DNG
+  metadata.py     exiftool metadata copy
+  pipeline.py     PipelineConfig, process(), measure_grey()
+  cli.py          `srawfijilut` command
+tests/            pytest suite (synthetic cameras, fake Adobe converter, end-to-end)
+```
+
+## Tests
+
+```bash
+pytest                                              # synthetic, no external files needed
+SRAWFIJILUT_TEST_RAW=/path/DSC.ARW SRAWFIJILUT_ADOBE_DNG="/Applications/Adobe DNG Converter.app" pytest
+```
+
+The suite checks F-Log2 against Fujifilm's table and colour-science, LUT axis order and
+interpolation against colour-science, the ICC profile through LittleCMS, the DNG colour model
+against an ideal linear camera with known ground truth and against the DNG-spec formula, the
+converter wrapper with a fake converter (absolute paths, late writes, silent failures), and
+the full pipeline end to end.
+
+## Limitations
+
+* A 3×3 matrix cannot make a Sony sensor colorimetric; saturated colours carry residual
+  error, and the Fujifilm LUT was tuned on Fujifilm cameras. The result approximates the look.
+* Between the two calibration illuminants the DNG ForwardMatrix blend is itself an
+  approximation (exact at the calibration illuminants).
+* Lens corrections (vignetting, distortion, CA) stored in the maker notes are not applied;
+  vignetting biases reflectance off-axis.
+* Use uncompressed ARW where possible; Sony's lossy compressed mode produces edge artefacts.

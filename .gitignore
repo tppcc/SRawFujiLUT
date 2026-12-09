@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.venv/
+venv/
+# image data / outputs never belong in the repo
+*.ARW
+*.arw
+*.dng
+*.DNG
+*.tif
+*.tiff
+*.cube
+!tests/data/*.cube
