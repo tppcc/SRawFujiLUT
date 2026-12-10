@@ -367,7 +367,7 @@ highlights gain N stops. §4.8 shows why this matters for the Fujifilm LUTs.
 
 ### 4.5 Stage 4 – F-Log2 (`flog2.py`)
 
-<img src="flog2.png" alt="Fujifilm F-Log2 Curve" style="width: 60%;">
+<img src="resources/flog2.png" alt="Fujifilm F-Log2 Curve" style="width: 60%;">
 
 Fujifilm F-Log2 (data sheet; identical constants for F-Log2 C), input reflectance $\rho$,
 output $V = \mathrm{CV}/1023$:
@@ -401,6 +401,10 @@ the point of a log encoding (perceptually even quantisation, ~16 stops in 10 bit
 clipped to [0, 1] after encoding; reflectance above 58.25 is lost.
 
 ### 4.6 Stage 5 – the 3D LUT (`cube.py`)
+
+| ![ETERNA_BB](resources/eterna_bb.png) | ![Astia](resources/astia.png) |
+|:---:|:---:|
+| *Eterna BB* | *Astia* |
 
 #### 4.6.1 What the Fujifilm LUTs contain
 
@@ -446,9 +450,6 @@ for the Fujifilm files the domain is [0, 1] = CV 0…1023, so node spacing is 10
 (65³) or 32 CV (33³), about 0.2 or 0.4 stops of scene range.
 
 #### 4.6.3 Tetrahedral interpolation
-| ![ETERNA_BB](eterna_bb.png) | ![Astia](astia.png) |
-|:---:|:---:|
-| *Eterna BB* | *Astia* |
 
 With $\mathbf{i}=\lfloor\mathbf{x}\rfloor$ (at most $N-2$) and fractions
 $\mathbf{f} = \mathbf{x}-\mathbf{i} = (f_r, f_g, f_b)$, the cell's corners are
