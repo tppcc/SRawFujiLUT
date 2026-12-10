@@ -146,21 +146,31 @@ def output_paths(raw_path: Path, cfg: PipelineConfig) -> dict:
                 scene_dng=out_dir / f"{stem}_FGamut_linear.dng")
 
 
-def process(raw_path, cfg: PipelineConfig) -> ProcessResult:
-    raw_path = Path(raw_path)
-    log.info("[1-2] decode + colour: %s", raw_path.name)
-    sol = solve_colour(raw_path, cfg)
+def reflectance_scale(cfg: PipelineConfig) -> float:
+    """k such that a metered 18 % grey card (stage-2 value cfg.grey) becomes 0.18."""
+    return 0.18 / cfg.grey * 2.0 ** cfg.ev
+
+
+def log_colour(sol: ColourSolution) -> None:
     d = sol.decoded
     log.info("      %s; WB multipliers %s", sol.source, np.round(d.wb_multipliers, 4))
     if sol.white_xy is not None:
         log.info("      scene white xy %s, CCT %.0f K", np.round(sol.white_xy, 4), sol.cct)
     log.debug("      M =\n%s", np.array2string(sol.matrix, precision=4, suppress_small=True))
-    fg = d.rgb @ sol.matrix.T.astype(np.float32)
 
-    k = 0.18 / cfg.grey * 2.0 ** cfg.ev
+
+def render_and_write(cam_rgb: np.ndarray, sol: ColourSolution, raw_path: Path,
+                     cfg: PipelineConfig, paths: dict) -> tuple:
+    """Stages 2-6 on WB'd camera RGB: F-Gamut, reflectance, F-Log2, LUT, files.
+
+    Shared by :func:`process` (full resolution) and :func:`srawfujilut.preview.preview`
+    (subsampled). Returns (outputs dict, k, LUT output array or None, F-Log2 array).
+    """
+    d = sol.decoded
+    fg = cam_rgb @ sol.matrix.T.astype(np.float32)
+    k = reflectance_scale(cfg)
     log.info("[3]   reflectance scale k = %.4f; sensor clip = reflectance %.3f (%+.2f EV over grey)",
              k, k, np.log2(k / 0.18))
-    paths = output_paths(raw_path, cfg)
     for p in paths.values():
         p.parent.mkdir(parents=True, exist_ok=True)
     outputs = {}
@@ -177,6 +187,7 @@ def process(raw_path, cfg: PipelineConfig) -> ProcessResult:
                    "F-Log2 / F-Gamut, CV/1023", d.make, d.model)
         outputs["flog2"] = paths["flog2"]
 
+    out = None
     cube = cfg.get_cube()
     if cube is not None and cfg.write_lut:
         log.info("[5]   LUT %s (%d^3, tetrahedral)", cube.title, cube.size)
@@ -186,7 +197,16 @@ def process(raw_path, cfg: PipelineConfig) -> ProcessResult:
         write_tiff(paths["lut"], out, make_icc(gamma=cfg.gamma), d.orientation, SOFTWARE, desc,
                    d.make, d.model)
         outputs["lut"] = paths["lut"]
+    return outputs, k, out, logimg
 
+
+def process(raw_path, cfg: PipelineConfig) -> ProcessResult:
+    raw_path = Path(raw_path)
+    log.info("[1-2] decode + colour: %s", raw_path.name)
+    sol = solve_colour(raw_path, cfg)
+    log_colour(sol)
+    cam, sol.decoded.rgb = sol.decoded.rgb, None  # drop the reference: one full-size copy only
+    outputs, k, _, _ = render_and_write(cam, sol, raw_path, cfg, output_paths(raw_path, cfg))
     if cfg.copy_metadata:
         for p in outputs.values():
             copy_metadata(raw_path, p, cfg.exiftool)

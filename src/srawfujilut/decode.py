@@ -24,6 +24,7 @@ class DecodedRaw:
     flip: int
     make: str
     model: str
+    full_size: tuple = (0, 0)   # (height, width) of the full-resolution, unrotated image
 
     @property
     def orientation(self) -> int:
@@ -66,6 +67,7 @@ def decode(path, demosaic: str = "AHD", half: bool = False,
     path = Path(path)
     with rawpy.imread(str(path)) as raw:
         flip = int(raw.sizes.flip)  # read before postprocess: user_flip overwrites it
+        full_size = (int(raw.sizes.height), int(raw.sizes.width))
         cam_wb = np.asarray(raw.camera_whitebalance, float)[:3]
         if not np.all(cam_wb > 0):
             cam_wb = np.asarray(raw.daylight_whitebalance, float)[:3]
@@ -92,4 +94,4 @@ def decode(path, demosaic: str = "AHD", half: bool = False,
         black, white = list(raw.black_level_per_channel), int(raw.white_level)
     make, model = read_make_model(path)
     return DecodedRaw(rgb16.astype(np.float32) / 65535.0, used, cam_wb, cam_from_xyz, rgb_cam,
-                      black, white, flip, make, model)
+                      black, white, flip, make, model, full_size)
