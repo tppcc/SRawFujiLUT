@@ -43,3 +43,13 @@ def test_colormatrix_path_preserves_neutral():
     C = np.array([[0.7, 0.3, -0.1], [-0.2, 1.1, 0.1], [0.05, -0.15, 0.9]])
     M = cam_to_fgamut_from_colormatrix(C)
     assert np.allclose(M @ np.ones(3), 1.0)
+
+
+def test_version_consistency():
+    import re
+    from pathlib import Path
+
+    import srawfujilut
+
+    toml = (Path(__file__).parents[1] / "pyproject.toml").read_text()
+    assert re.search(r'^version = "([^"]+)"', toml, re.M).group(1) == srawfujilut.__version__

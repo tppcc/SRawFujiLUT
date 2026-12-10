@@ -11,11 +11,12 @@ from .cube import Cube3D, apply_tetrahedral, read_cube
 from .dng_profile import DngColorProfile
 from .flog2 import flog2_decode, flog2_encode
 from .pipeline import PipelineConfig, ProcessResult, measure_grey, process
+from .preview import PreviewResult, preview
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "Cube3D", "DngColorProfile", "FGAMUT_FROM_XYZ", "PipelineConfig", "ProcessResult",
     "XYZ_FROM_FGAMUT", "apply_tetrahedral", "flog2_decode", "flog2_encode",
-    "measure_grey", "process", "read_cube", "__version__",
+    "measure_grey", "preview", "PreviewResult", "process", "read_cube", "__version__",
 ]

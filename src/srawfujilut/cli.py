@@ -21,6 +21,7 @@ colour sources (highest priority first)
 
 examples
   srawfujilut measure card.ARW --roi 0.4,0.4,0.6,0.6 --adobe-dng "/Applications/Adobe DNG Converter.app"
+  srawfujilut process DSC01234.ARW --cube FLog2_to_REALA-ACE.cube --preview      # 1:5 JPEG
   srawfujilut process *.ARW --cube FLog2_to_REALA-ACE.cube --grey 0.11 --ev 2 \\
       --adobe-dng "/Applications/Adobe DNG Converter.app" --keep-dng dng_cache --flog2
 """
@@ -80,6 +81,13 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--scene-dng", action="store_true", help="also write linear F-Gamut DNG")
     pr.add_argument("--no-metadata", action="store_true", help="skip exiftool metadata copy")
     pr.add_argument("--exiftool", help="path to exiftool")
+    pv = pr.add_argument_group("quick preview")
+    pv.add_argument("--preview", nargs="?", const=5.0, type=float, metavar="N",
+                    help="fast 1:N preview (default N=5): subsampled TIFF after decoding, rest "
+                         "of the routine on it, all intermediates deleted, <stem>_preview.jpg kept")
+    pv.add_argument("--preview-quality", type=int, default=90, help="JPEG quality (default 90)")
+    pv.add_argument("--keep-preview-artifacts", action="store_true",
+                    help="debug: keep the preview work directory and report its path")
     _colour_args(pr)
 
     me = sub.add_parser("measure", help="measure the grey-card value for --grey")
@@ -128,7 +136,13 @@ def main(argv=None) -> int:
     failed = 0
     for path in a.inputs:
         try:
-            process(path, cfg)
+            if a.preview is not None:
+                from .preview import preview
+
+                r = preview(path, cfg, a.preview, a.preview_quality, a.keep_preview_artifacts)
+                print(f"{r.jpeg}  ({r.size[1]}x{r.size[0]}, {r.seconds:.1f} s)")
+            else:
+                process(path, cfg)
         except Exception as e:  # keep going in batch mode
             failed += 1
             logging.error("FAILED %s: %s", path, e)
