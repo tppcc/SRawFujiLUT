@@ -4,6 +4,8 @@ Sony raw (ARW) → scene-linear reflectance in F-Gamut → Fujifilm F-Log2 → F
 (e.g. `FLog2_to_REALA-ACE.cube`) → 16-bit TIFF with ICC + copied metadata, optionally a
 scene-referred linear DNG.
 
+![Sample Image](docs/sample_images.PNG)
+*Sample image, Copyright ©2026*
 ```
 ARW ─LibRaw─▶ WB'd camera RGB ─M─▶ F-Gamut linear ─×k─▶ reflectance ─F-Log2─▶ CV/1023 ─.cube─▶ BT.709 display
      (black, white level,      (camera→XYZ→     (k = 0.18/grey·2^EV)     (Fujifilm data sheet)  (tetrahedral)
