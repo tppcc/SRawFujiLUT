@@ -46,6 +46,11 @@ Optional external tools: **exiftool** (metadata copy) and **Adobe DNG Converter*
 
 ## Usage
 
+| ![C1 interface](docs/resources/c1_usage.png) | ![HTML UI](docs/resources/html_ui.png) |
+|:---:|:---:|
+| *Capture One interface* | *HTML UI with live view* |
+
+
 ```bash
 # 1. calibrate once per camera (and ideally per ISO): spot-metered grey card, 0 EV
 srawfujilut measure card.ARW --roi 0.4,0.4,0.6,0.6 --adobe-dng "/Applications/Adobe DNG Converter.app"
