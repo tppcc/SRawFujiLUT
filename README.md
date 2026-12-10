@@ -1,5 +1,8 @@
 # SRawFujiLUT
 
+![Sample Image](docs/resources/sample_images.jpg)
+*Sample image, Copyright ©2026*
+
 A Repository for the aim to implement Fujifilm film LUTs on Raw files from other brand. This is done via the F-Log2 -> BT.709 -> TIFF, for which Fuji provided as an open sourced LUT for the GFX Eterna Cameras.
 
 My work mainly focuses on porting a the RAW files from a static image to F-Log2 (Technical spec and forward function, see [docs/docs/resources/F-Log2_DataSheet_E_Ver.1.1.pdf](docs/resources/F-Log2_DataSheet_E_Ver.1.1.pdf)). To accomplish this we first have to reverse the RAW file back to Scene-Linear reflectance, which are easily obtainable in a camera pipeline, but not so easy in post. This involves calibrating the White Balance, cap highlight & shaddow, linearise gammat and so on. After that the F-Log2 transform & F-Log2 -> LUT port follows a simple matrix multiplication.
@@ -28,8 +31,6 @@ Sony raw (ARW) → scene-linear reflectance in F-Gamut → Fujifilm F-Log2 → F
 (e.g. `FLog2_to_REALA-ACE.cube`) → 16-bit TIFF with ICC + copied metadata, optionally a
 scene-referred linear DNG.
 
-![Sample Image](docs/resources/sample_images.jpg)
-*Sample image, Copyright ©2026*
 ```
 ARW ─LibRaw─▶ WB'd camera RGB ─M─▶ F-Gamut linear ─×k─▶ reflectance ─F-Log2─▶ CV/1023 ─.cube─▶ BT.709 display
      (black, white level,      (camera→XYZ→     (k = 0.18/grey·2^EV)     (Fujifilm data sheet)  (tetrahedral)
