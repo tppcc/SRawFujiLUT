@@ -1,5 +1,29 @@
 # SRawFujiLUT
 
+A Repository for the aim to implement Fujifilm film LUTs on Raw files from other brand. This is done via the F-Log2 -> BT.709 -> TIFF, for which Fuji provided as an open sourced LUT for the GFX Eterna Cameras.
+
+My work mainly focuses on porting a the RAW files from a static image to F-Log2 (Technical spec and forward function, see [docs/docs/resources/F-Log2_DataSheet_E_Ver.1.1.pdf](docs/resources/F-Log2_DataSheet_E_Ver.1.1.pdf)). To accomplish this we first have to reverse the RAW file back to Scene-Linear reflectance, which are easily obtainable in a camera pipeline, but not so easy in post. This involves calibrating the White Balance, cap highlight & shaddow, linearise gammat and so on. After that the F-Log2 transform & F-Log2 -> LUT port follows a simple matrix multiplication.
+
+Note: In the decoding, Adobe DNG converter is prefered, as it gives you better result than LibRAW
+
+What have been done so far:
+1. Implemented Sony ARAW -> ... -> 3D LUT -> TIFF (& jpg for previews) pipeline
+2. Fully modulised access and APIs
+3. Full CLI backend for further development
+4. Native Adobe DNG Converter (CLI) & LibRaw support, fall back to LibRaw if no ADNG is found
+5. Support to MacOS (Not tested for other OS, MIGHT work as well, might come across path pharsing issue)
+6. Capture One support via Apple script, the returned TIFF need to be imported manually into C1
+7. Interactive Web UI with Live View (1:10 convoluted preview image visible on the page), integrated 18% grey level calibration with a grey card etc.
+
+TODO:
+1. Native Swift/Objective-C based Capture One plugin via SDK, including automatic feed back to the current catalogue as variant
+2. Following (1), improve the UI design
+3. Support to other output format (PSD, DNG, PNG etc.)
+4. Support for other types of RAW files
+5. Support for video raws (e.g. S-Log3 -> F-Log2 -> 3DLUT)
+
+---
+
 Sony raw (ARW) → scene-linear reflectance in F-Gamut → Fujifilm F-Log2 → Fujifilm 3D LUT
 (e.g. `FLog2_to_REALA-ACE.cube`) → 16-bit TIFF with ICC + copied metadata, optionally a
 scene-referred linear DNG.
