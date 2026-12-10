@@ -106,10 +106,10 @@ def test_cli_inspect_and_measure(fgamut_camera_profile, fgamut_scene, capsys):
 
 
 @pytest.mark.realraw
-@pytest.mark.skipif(not os.environ.get("SRAWFIJILUT_TEST_RAW"), reason="SRAWFIJILUT_TEST_RAW not set")
+@pytest.mark.skipif(not os.environ.get("SRAWFUJILUT_TEST_RAW"), reason="SRAWFUJILUT_TEST_RAW not set")
 def test_real_raw_smoke(tmp_path):
     cfg = PipelineConfig(out_dir=str(tmp_path), half=True, write_flog2=True, copy_metadata=False,
-                         adobe_dng=os.environ.get("SRAWFIJILUT_ADOBE_DNG"))
-    res = process(os.environ["SRAWFIJILUT_TEST_RAW"], cfg)
+                         adobe_dng=os.environ.get("SRAWFUJILUT_ADOBE_DNG"))
+    res = process(os.environ["SRAWFUJILUT_TEST_RAW"], cfg)
     assert np.allclose(res.matrix @ np.ones(3), 1.0, atol=1e-6)
     assert res.outputs["flog2"].is_file()

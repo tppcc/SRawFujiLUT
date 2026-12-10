@@ -148,4 +148,4 @@ def fake_converter(tmp_path, monkeypatch):
 
 
 def pytest_configure(config):
-    config.addinivalue_line("markers", "realraw: needs SRAWFIJILUT_TEST_RAW=/path/to/file.ARW")
+    config.addinivalue_line("markers", "realraw: needs SRAWFUJILUT_TEST_RAW=/path/to/file.ARW")
