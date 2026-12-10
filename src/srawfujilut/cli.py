@@ -1,4 +1,4 @@
-"""Command line interface: ``srawfujilut {process,measure,inspect-dng}``."""
+"""Command line interface: ``srawfujilut {process,measure,inspect-dng,bridge,panel}``."""
 from __future__ import annotations
 
 import argparse
@@ -80,7 +80,7 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--flog2", action="store_true", help="also write the F-Log2 TIFF")
     pr.add_argument("--scene-dng", action="store_true", help="also write linear F-Gamut DNG")
     pr.add_argument("--no-metadata", action="store_true", help="skip exiftool metadata copy")
-    pr.add_argument("--exiftool", help="path to exiftool")
+    pr.add_argument("--exiftool", metavar="PATH", help="path to exiftool")
     pv = pr.add_argument_group("quick preview")
     pv.add_argument("--preview", nargs="?", const=5.0, type=float, metavar="N",
                     help="fast 1:N preview (default N=5): subsampled TIFF after decoding, rest "
@@ -97,11 +97,25 @@ def build_parser() -> argparse.ArgumentParser:
 
     ins = sub.add_parser("inspect-dng", help="print a DNG's colour profile and derived matrix")
     ins.add_argument("dng")
+
+    from .bridge import add_parser as add_bridge_parser
+    from .panel import add_parser as add_panel_parser
+
+    add_bridge_parser(sub)
+    add_panel_parser(sub)
     return p
 
 
 def main(argv=None) -> int:
     a = build_parser().parse_args(argv)
+    if a.cmd == "bridge":
+        from .bridge import main_bridge
+
+        return main_bridge(a)
+    if a.cmd == "panel":
+        from .panel import main_panel
+
+        return main_panel(a)
     logging.basicConfig(level=logging.DEBUG if a.verbose > 1 else logging.INFO,
                         format="%(message)s")
     np.set_printoptions(precision=5, suppress=True)

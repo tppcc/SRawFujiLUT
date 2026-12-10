@@ -13,7 +13,7 @@ from .flog2 import flog2_decode, flog2_encode
 from .pipeline import PipelineConfig, ProcessResult, measure_grey, process
 from .preview import PreviewResult, preview
 
-__version__ = "0.2.0"
+__version__ = "0.4.0"
 
 __all__ = [
     "Cube3D", "DngColorProfile", "FGAMUT_FROM_XYZ", "PipelineConfig", "ProcessResult",

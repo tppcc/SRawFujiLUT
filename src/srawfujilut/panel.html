@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SRawFujiLUT Panel</title>
+<style>
+:root {
+  --bg: #1c1d1f; --panel: #26272a; --panel-2: #2e2f33; --line: #3a3b40;
+  --text: #e6e6e6; --muted: #9a9ca3; --faint: #6c6e75;
+  --accent: #e3a33b; --accent-ink: #1c1d1f; --ok: #6cc28a; --bad: #ff7a6b; --info: #79a8ff;
+  --field: #1a1b1d; --focus: rgba(227,163,59,.45);
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #eceded; --panel: #ffffff; --panel-2: #f5f5f6; --line: #d9dadd;
+    --text: #1d1e20; --muted: #5f6168; --faint: #8b8d94;
+    --accent: #b8741a; --accent-ink: #ffffff; --ok: #237a45; --bad: #c2352a; --info: #2b5fc0;
+    --field: #ffffff; --focus: rgba(184,116,26,.35); color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #eceded; --panel: #ffffff; --panel-2: #f5f5f6; --line: #d9dadd;
+  --text: #1d1e20; --muted: #5f6168; --faint: #8b8d94;
+  --accent: #b8741a; --accent-ink: #ffffff; --ok: #237a45; --bad: #c2352a; --info: #2b5fc0;
+  --field: #ffffff; --focus: rgba(184,116,26,.35); color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 var(--sans); }
+main { max-width: 1040px; margin: 0 auto; padding: 18px 16px 150px; }
+header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+header h1 { font-size: 17px; font-weight: 650; margin: 0; letter-spacing: .01em; }
+header h1 span { color: var(--accent); }
+.version { color: var(--faint); font-family: var(--mono); font-size: 11.5px; }
+.chips { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font-size: 11.5px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line);
+        color: var(--muted); white-space: nowrap; }
+.chip.ok::before { content: "●  "; color: var(--ok); }
+.chip.bad::before { content: "●  "; color: var(--bad); }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 820px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+section.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+               padding: 12px 14px 14px; min-width: 0; }
+section.card.wide { grid-column: 1 / -1; }
+section.card h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .09em;
+                  color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+.field { display: block; margin: 0 0 10px; }
+.field > .label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+.field > .label code { color: var(--text); }
+input[type=text], select {
+  width: 100%; background: var(--field); color: var(--text); border: 1px solid var(--line);
+  border-radius: 5px; padding: 6px 8px; font: inherit; min-width: 0; }
+input[type=text].mono, select.mono { font-family: var(--mono); font-size: 12px; }
+input[type=text]:focus, select:focus { outline: 2px solid var(--focus); outline-offset: 0; border-color: var(--accent); }
+input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; flex: none; }
+.hint { color: var(--faint); font-size: 11.5px; margin-top: 3px; }
+.note { color: var(--muted); font-size: 12px; margin: 2px 0 8px; }
+.invalid input[type=text], .invalid select, input.invalid { border-color: var(--bad) !important; }
+.err { color: var(--bad); font-size: 12px; margin-top: 3px; }
+.opts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.opt { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 46%); align-items: center;
+       gap: 8px; padding: 5px 6px; border-radius: 5px; }
+.opt:hover { background: var(--panel-2); }
+.opt > label { display: contents; cursor: pointer; }
+.opt code { font-family: var(--mono); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opt .val { grid-column: 3; }
+.opt .val input { padding: 4px 7px; }
+.opt:not(.on) .val input { opacity: .55; }
+.opt:not(.on) code { color: var(--muted); }
+.opt .hint { grid-column: 2 / -1; margin-top: -3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opt .err { grid-column: 2 / -1; }
+.files { list-style: none; margin: 0 0 8px; padding: 0; max-height: 168px; overflow: auto;
+         border: 1px solid var(--line); border-radius: 5px; background: var(--field); }
+.files li { display: flex; gap: 8px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--line);
+            font-family: var(--mono); font-size: 12px; }
+.files li:last-child { border-bottom: 0; }
+.files li .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.files .empty { color: var(--faint); font-family: var(--sans); }
+.row { display: flex; gap: 8px; align-items: center; }
+button { font: inherit; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2);
+         color: var(--text); padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.small { padding: 2px 8px; font-size: 12px; }
+button.icon { padding: 0 6px; border: 0; background: none; color: var(--faint); font-size: 15px; line-height: 1; }
+button.icon:hover { color: var(--bad); }
+footer { position: fixed; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--panel) 94%, transparent);
+         backdrop-filter: blur(8px); border-top: 1px solid var(--line); }
+footer .inner { max-width: 1040px; margin: 0 auto; padding: 10px 16px 12px; }
+.cmd { font-family: var(--mono); font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow-x: auto;
+       padding: 0 0 8px; scrollbar-width: thin; }
+.cmd.bad { color: var(--bad); white-space: normal; }
+.actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.actions .status { margin-left: auto; color: var(--muted); font-size: 12px; text-align: right; min-width: 0; }
+progress { width: 100%; height: 6px; appearance: none; border: 0; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--panel-2); }
+progress::-webkit-progress-value { background: var(--accent); }
+progress::-moz-progress-bar { background: var(--accent); }
+.log { font-family: var(--mono); font-size: 11.5px; max-height: 190px; overflow: auto; background: var(--field);
+       border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; margin-top: 8px; white-space: pre-wrap; }
+.log .warning { color: var(--accent); } .log .error { color: var(--bad); }
+.results { list-style: none; padding: 0; margin: 8px 0 0; }
+.results li { padding: 5px 0; border-bottom: 1px solid var(--line); }
+.results li:last-child { border-bottom: 0; }
+.results .head { display: flex; gap: 8px; align-items: baseline; }
+.results .ok { color: var(--ok); } .results .bad { color: var(--bad); }
+.results .out { display: flex; gap: 8px; align-items: center; font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin: 2px 0 0 18px; }
+.results .out span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.banner { background: color-mix(in srgb, var(--bad) 18%, var(--panel)); border: 1px solid var(--bad);
+          border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; }
+.stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.live-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.live-head h2 { margin: 0; }
+.switch { position: relative; display: inline-flex; cursor: pointer; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch .track { width: 34px; height: 20px; border-radius: 10px; background: var(--panel-2);
+                 border: 1px solid var(--line); position: relative; transition: background .15s; }
+.switch .thumb { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+                 background: var(--muted); transition: transform .15s, background .15s; }
+.switch input:checked + .track { background: var(--accent); border-color: var(--accent); }
+.switch input:checked + .track .thumb { transform: translateX(14px); background: var(--accent-ink); }
+.switch input:focus-visible + .track { outline: 2px solid var(--focus); outline-offset: 1px; }
+#live-body select { margin-bottom: 8px; }
+/* the frame takes the photo's own aspect ratio (--ar = width / height, set per frame);
+   portrait / tall frames are capped at 70 % of the window height and centred */
+.live-frame { --ar: 1.5; position: relative; display: grid; place-items: center; aspect-ratio: var(--ar);
+              width: min(100%, calc(70vh * var(--ar))); margin-inline: auto;
+              background: var(--field); border: 1px solid var(--line); border-radius: 5px; overflow: hidden;
+              transition: width .15s; }
+.live-frame img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: contain; display: block; }
+.live-frame img:not([src]) { display: none; }
+.live-frame.stale img { opacity: .45; }
+.live-empty { grid-area: 1 / 1; color: var(--faint); font-size: 12px; }
+.live-busy { position: absolute; top: 6px; right: 6px; font-size: 11px; padding: 2px 8px; border-radius: 99px;
+             background: color-mix(in srgb, var(--panel) 85%, transparent); color: var(--muted); }
+#live-info { margin-top: 6px; }
+#live-info.bad { color: var(--bad); }
+.hidden { display: none !important; }
+dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text);
+         padding: 0; width: min(560px, calc(100vw - 32px)); box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+dialog .body { padding: 16px 18px 6px; }
+dialog h3 { margin: 0 0 4px; font-size: 15px; }
+dialog .big { font-family: var(--mono); font-size: 28px; color: var(--accent); margin: 6px 0 2px; }
+dialog pre { font-family: var(--mono); font-size: 12px; background: var(--field); border: 1px solid var(--line);
+             border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 10px 0; }
+dialog .buttons { display: flex; gap: 8px; justify-content: flex-end; padding: 10px 18px 14px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>SRaw<span>Fuji</span>LUT</h1>
+    <span class="version" id="version"></span>
+    <div class="chips" id="chips"></div>
+  </header>
+  <div class="banner hidden" id="banner"></div>
+  <div class="grid" id="form">
+    <div class="stack" id="side">
+      <section class="card" id="files-card">
+        <h2>Raw files</h2>
+        <ul class="files" id="files"></ul>
+        <div class="row">
+          <input type="text" class="mono" id="add-path" placeholder="add a raw file path…" aria-label="Raw file path to add">
+          <button class="small" id="add-btn">Add</button>
+        </div>
+      </section>
+      <section class="card" id="live-card">
+        <div class="live-head">
+          <h2>Live view</h2>
+          <label class="switch" title="Quick 1:10 preview with the selected LUT, updated as you change settings">
+            <input type="checkbox" id="live-toggle" role="switch" aria-label="Live view">
+            <span class="track"><span class="thumb"></span></span>
+          </label>
+        </div>
+        <p class="hint" id="live-off">Off. Switch on for a 1:10 quick preview of one raw with the selected LUT;
+          it re-renders as you change settings. Frames are kept in /tmp and removed when the panel closes.</p>
+        <div class="hidden" id="live-body">
+          <select class="mono" id="live-file" aria-label="Raw file shown in the live view"></select>
+          <div class="live-frame" id="live-frame">
+            <img id="live-img" alt="">
+            <span class="live-empty" id="live-empty">No frame yet</span>
+            <span class="live-busy hidden" id="live-busy">Rendering…</span>
+          </div>
+          <div class="hint" id="live-info"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+  <section class="card hidden" id="run-card" style="margin-top:12px">
+    <h2 id="run-title">Run</h2>
+    <progress id="progress" max="1" value="0"></progress>
+    <ul class="results" id="results"></ul>
+    <details id="log-wrap"><summary class="hint" style="cursor:pointer">Log</summary><div class="log" id="log"></div></details>
+  </section>
+</main>
+<footer>
+  <div class="inner">
+    <div class="cmd" id="cmd" title="Equivalent command line"></div>
+    <div class="actions" id="actions">
+      <button class="hidden" id="cancel-btn">Cancel</button>
+      <span class="status" id="status"></span>
+    </div>
+  </div>
+</footer>
+
+<dialog id="grey-dialog" aria-labelledby="grey-title">
+  <div class="body">
+    <h3 id="grey-title">Camera profile — measured grey</h3>
+    <div class="big" id="grey-value"></div>
+    <pre id="grey-message"></pre>
+  </div>
+  <div class="buttons">
+    <button id="grey-copy">Copy --grey</button>
+    <button id="grey-close">Close</button>
+    <button class="primary" id="grey-use">Use this grey</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+// The page knows nothing about pipeline options: it draws what the bridge's `layout` op
+// returns and sends the flat settings state back. See srawfujilut/bridge.py.
+const TOKEN = new URLSearchParams(location.hash.slice(1)).get("token") || "";
+const $ = (id) => document.getElementById(id);
+let state = {}, inputs = [], layoutData = null, busy = false, lastGrey = null;
+
+// ------------------------------------------------------------- transport
+async function api(route, body) {
+  const r = await fetch(route, { method: "POST", headers: { "Content-Type": "application/json",
+    "X-Panel-Token": TOKEN }, body: JSON.stringify(body || {}) });
+  const j = await r.json();
+  if (!j.ok) throw Object.assign(new Error(j.error.message), { key: j.error.key });
+  return j.data;
+}
+
+// bridge op over NDJSON: events go to onEvent, the final `result` resolves/rejects
+async function call(op, params, onEvent) {
+  const r = await fetch("/api/call", { method: "POST", headers: { "Content-Type": "application/json",
+    "X-Panel-Token": TOKEN }, body: JSON.stringify({ id: Date.now(), op, params }) });
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({ error: { message: r.statusText } }));
+    throw Object.assign(new Error(j.error.message), { key: j.error.key });
+  }
+  const reader = r.body.getReader(), dec = new TextDecoder();
+  let buf = "", result = null;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, i); buf = buf.slice(i + 1);
+      if (!line.trim()) continue;
+      const msg = JSON.parse(line);
+      if (msg.event === "result") result = msg; else if (onEvent) onEvent(msg);
+    }
+  }
+  if (!result) throw new Error("connection closed before a result");
+  if (!result.ok) throw Object.assign(new Error(result.error.message), { key: result.error.key });
+  return result.data;
+}
+
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+const saveState = debounce(() => api("/api/state", { state }).catch(showBanner), 300);
+const updateCommand = debounce(async () => {
+  const el = $("cmd");
+  try { el.textContent = await call("command", { state, inputs: inputs.length ? inputs : ["<raw files>"] });
+        el.classList.remove("bad"); }
+  catch (e) { el.textContent = e.message; el.classList.add("bad"); }
+}, 150);
+
+function stateChanged() { saveState(); updateCommand(); scheduleLive(); }
+
+function changed(id, value, refresh) {
+  state[id] = value;
+  clearErrors();
+  stateChanged();
+  if (refresh) refreshLayout();
+}
+
+// ------------------------------------------------------------- rendering
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids) if (c) n.append(c);
+  return n;
+}
+
+function textInput(item) {
+  const inp = el("input", { type: "text", id: "f-" + item.id, class: "mono",
+    value: item.value ?? "", placeholder: item.placeholder, spellcheck: "false", autocomplete: "off",
+    inputmode: item.value_type === "float" || item.value_type === "int" ? "decimal" : null,
+    "aria-label": item.title, "data-key": item.id });
+  inp.addEventListener("input", () => { state[item.id] = inp.value; clearErrors(); stateChanged(); });
+  if (item.refresh) inp.addEventListener("change", () => changed(item.id, inp.value, true));
+  return inp;
+}
+
+function renderItem(item) {
+  if (item.kind === "text") {
+    return el("div", { class: "field", "data-wrap": item.id },
+      el("span", { class: "label" }, item.title.startsWith("--") ? el("code", { text: item.title }) : document.createTextNode(item.title)),
+      textInput(item), item.hint ? el("div", { class: "hint", text: item.hint }) : null);
+  }
+  if (item.kind === "list") {
+    const sel = el("select", { id: "f-" + item.id, "data-key": item.id, class: "mono", "aria-label": item.title,
+      disabled: !(item.options || []).length });
+    for (const o of item.options || []) sel.append(el("option", { value: o.id, text: o.title, selected: o.id === item.value }));
+    if (!(item.options || []).length) sel.append(el("option", { text: "—" }));
+    sel.addEventListener("change", () => changed(item.id, sel.value, item.refresh || item.id === "lut"));
+    return el("div", { class: "field", "data-wrap": item.id }, el("span", { class: "label", text: item.title }), sel,
+      item.hint ? el("div", { class: "hint", text: item.hint }) : null);
+  }
+  if (item.kind === "label") return el("p", { class: "note", text: item.value || item.title });
+  return null;
+}
+
+function renderOption(item, valueItem) {
+  const cb = el("input", { type: "checkbox", id: "f-" + item.id, "data-key": item.id, checked: !!item.value });
+  const row = el("div", { class: "opt" + (item.value ? " on" : ""), "data-wrap": item.id });
+  cb.addEventListener("change", () => { row.classList.toggle("on", cb.checked); changed(item.id, cb.checked, item.refresh); });
+  row.append(el("label", { for: "f-" + item.id, title: item.hint }, cb, el("code", { text: item.title })));
+  if (valueItem) {
+    const inp = textInput(valueItem);
+    inp.addEventListener("focus", () => { if (!cb.checked) { cb.checked = true; row.classList.add("on"); changed(item.id, true, false); } });
+    row.append(el("div", { class: "val", "data-wrap": valueItem.id }, inp));
+  } else row.append(el("span"));
+  if (item.hint) row.append(el("div", { class: "hint", title: item.hint, text: item.hint }));
+  return row;
+}
+
+function render(lay) {
+  const form = $("form");
+  for (const n of [...form.querySelectorAll("section.card.gen")]) n.remove();
+  const actions = $("actions");
+  for (const n of [...actions.querySelectorAll("button.gen")]) n.remove();
+  const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
+
+  let optionCards = 0;
+  for (const g of lay.groups) {
+    const items = g.items, byInline = {};
+    for (const it of items) if (it.inline_with) byInline[it.inline_with] = it;
+    if (g.id === "actions") {
+      const first = actions.firstChild;
+      for (const it of items) {
+        const b = el("button", { class: "gen" + (it.id === "process" ? " primary" : ""), id: "a-" + it.id, title: it.hint, text: it.title });
+        b.addEventListener("click", () => runAction(it.id));
+        actions.insertBefore(b, first);
+      }
+      continue;
+    }
+    const isOpts = items.length && items[0].kind === "bool";
+    const card = el("section", { class: "card gen" }, el("h2", { text: g.title }));
+    const box = isOpts ? el("div", { class: "opts" }) : card;
+    if (isOpts) { card.append(box); optionCards++; }
+    for (const it of items) {
+      if (it.inline_with && byInline[it.inline_with] === it && items.some((x) => x.id === it.inline_with)) continue;
+      if (it.kind === "bool") box.append(renderOption(it, byInline[it.id]));
+      else { const n = renderItem(it); if (n) box.append(n); }
+    }
+    form.append(card);
+  }
+  // files card sits after LUT + camera; option cards fill the grid
+  const cards = [...form.querySelectorAll("section.card.gen")];
+  if (cards.length >= 2) cards[1].after($("side"));
+  for (const c of cards.slice(2)) if (c.querySelectorAll(".opt").length > 8) c.classList.add("wide");
+  if (focused) { const f = document.querySelector(`[data-key="${CSS.escape(focused)}"]`); if (f) f.focus(); }
+  setBusy(busy);
+}
+
+async function refreshLayout() {
+  try {
+    layoutData = await call("layout", { state });
+    // adopt resolved values (e.g. the LUT dropdown falls back to the first file)
+    for (const g of layoutData.groups) for (const it of g.items)
+      if (it.kind === "list" && it.value != null && state[it.id] !== it.value) { state[it.id] = it.value; saveState(); }
+    render(layoutData);
+    updateCommand(); scheduleLive();
+  } catch (e) { showBanner(e); }
+}
+
+function renderFiles() {
+  const ul = $("files"); ul.replaceChildren();
+  if (!inputs.length) ul.append(el("li", {}, el("span", { class: "empty", text: "No files. Select raws in Capture One and run Scripts › SRawFujiLUT Panel, or add a path below." })));
+  inputs.forEach((p, i) => {
+    const rm = el("button", { class: "icon", title: "Remove", "aria-label": "Remove " + p, text: "×" });
+    rm.addEventListener("click", async () => { inputs = await api("/api/inputs", { inputs: inputs.filter((_, j) => j !== i) }); renderFiles(); updateCommand(); scheduleLive(); });
+    ul.append(el("li", { title: p }, el("span", { class: "name" }, el("bdi", { text: p })), rm));
+  });
+  $("files-card").querySelector("h2").textContent = `Raw files (${inputs.length})`;
+  // live view file chooser follows the list, keeping the current choice when possible
+  const sel = $("live-file"), keep = sel.value;
+  sel.replaceChildren(...inputs.map((p) => el("option", { value: p, text: p.split("/").pop(), selected: p === keep })));
+  sel.disabled = !inputs.length;
+}
+
+// ------------------------------------------------------------- live view
+// One request in flight at a time; changes during a render coalesce into one more render.
+let liveOn = false, liveBusy = false, livePending = false;
+const scheduleLive = debounce(() => runLive(), 350);
+
+function setLive(on) {
+  liveOn = on;
+  $("live-body").classList.toggle("hidden", !on);
+  $("live-off").classList.toggle("hidden", on);
+  if (on) runLive();
+}
+
+async function runLive() {
+  if (!liveOn) return;
+  if (liveBusy) { livePending = true; return; }
+  const file = $("live-file").value || inputs[0];
+  const info = $("live-info");
+  if (!file) { info.textContent = "Add a raw file to see the live view."; info.classList.remove("bad"); return; }
+  liveBusy = true;
+  $("live-busy").classList.remove("hidden");
+  try {
+    const r = await call("live_view", { state, input: file });
+    const url = `/live/${encodeURIComponent(r.name)}?t=${encodeURIComponent(TOKEN)}`;
+    const im = await new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => bad(new Error("frame failed to load")); im.src = url; });
+    // fit the block to this photo (landscape, portrait, square, pano) before showing it
+    $("live-frame").style.setProperty("--ar", (im.naturalWidth / im.naturalHeight).toFixed(4));
+    $("live-img").src = url;
+    $("live-img").alt = `Live view of ${file.split("/").pop()} with ${r.lut || "no LUT"}`;
+    $("live-empty").classList.add("hidden");
+    $("live-frame").classList.remove("stale");
+    info.classList.remove("bad");
+    info.textContent = `${r.lut || "no LUT (flat F-Log2)"} · 1:${r.factor} · ${r.size[1]}×${r.size[0]} · `
+      + `${r.seconds.toFixed(2)} s${r.decode_cached ? " (decode cached)" : ""} · grey ${r.grey.toFixed(4)}`
+      + (r.ev ? ` · EV ${r.ev > 0 ? "+" : ""}${r.ev}` : "");
+    info.title = r.jpeg;
+  } catch (e) {
+    $("live-frame").classList.add("stale");
+    info.classList.add("bad"); info.textContent = e.message; info.title = "";
+  } finally {
+    liveBusy = false;
+    $("live-busy").classList.add("hidden");
+    if (livePending) { livePending = false; runLive(); }
+  }
+}
+
+$("live-toggle").addEventListener("change", (e) => setLive(e.target.checked));
+$("live-file").addEventListener("change", () => runLive());
+
+// ------------------------------------------------------------- errors / status
+function clearErrors() {
+  for (const n of document.querySelectorAll(".err")) n.remove();
+  for (const n of document.querySelectorAll(".invalid")) n.classList.remove("invalid");
+  $("status").textContent = busy ? $("status").textContent : "";
+}
+function showErrors(errors) {
+  clearErrors();
+  const general = [];
+  for (const e of errors) {
+    const wrap = e.key && document.querySelector(`[data-wrap="${CSS.escape(e.key)}"]`);
+    if (!wrap) { general.push(e.message); continue; }
+    wrap.classList.add("invalid");
+    const host = wrap.classList.contains("val") ? wrap.parentElement : wrap;
+    host.append(el("div", { class: "err", text: e.message }));
+    if (host.classList.contains("opt")) host.classList.add("invalid");
+  }
+  $("status").textContent = general.length ? general.join(" · ") : `${errors.length} problem(s) — see highlighted fields`;
+  $("status").style.color = "var(--bad)";
+  const first = document.querySelector(".invalid input, .invalid select, input.invalid"); if (first) first.focus();
+}
+function showBanner(e) { const b = $("banner"); b.textContent = (e && e.message) || String(e); b.classList.remove("hidden"); }
+function setStatus(t, color) { $("status").textContent = t; $("status").style.color = color || ""; }
+function setBusy(on) {
+  busy = on;
+  for (const b of document.querySelectorAll("#actions button.gen, #add-btn")) b.disabled = on;
+  $("cancel-btn").classList.toggle("hidden", !on);
+}
+
+// ------------------------------------------------------------- actions
+async function runAction(id) {
+  if (busy) return;
+  try {
+    const errors = await call("validate", { state, action: id, inputs });
+    if (errors.length) return showErrors(errors);
+  } catch (e) { return showErrors([{ key: e.key, message: e.message }]); }
+  if (id === "process") return runProcess();
+  if (id === "build_camera_profile") return runBuildProfile();
+}
+
+function logLine(level, text) {
+  const log = $("log"); log.append(el("div", { class: level, text })); log.scrollTop = log.scrollHeight;
+}
+
+async function runProcess() {
+  setBusy(true); clearErrors();
+  $("run-card").classList.remove("hidden"); $("run-title").textContent = "Process";
+  $("results").replaceChildren(); $("log").replaceChildren();
+  $("progress").max = inputs.length; $("progress").value = 0;
+  setStatus("Starting…");
+  try {
+    const res = await call("process", { state, inputs }, (ev) => {
+      if (ev.event === "progress") { $("progress").value = ev.done; setStatus(ev.message); }
+      else if (ev.event === "log") logLine(ev.level, ev.message);
+    });
+    logLine("", res.command);
+    for (const r of res.results) $("results").append(resultItem(r));
+    if (res.ignored_options.length) logLine("warning", "not used by process: " + res.ignored_options.join(" "));
+    setStatus(res.message, res.ok ? "var(--ok)" : "var(--bad)");
+    if (!res.ok) $("log-wrap").open = true;
+  } catch (e) { setStatus(e.message, "var(--bad)"); $("log-wrap").open = true; }
+  finally { setBusy(false); }
+}
+
+function resultItem(r) {
+  const li = el("li", {}, el("div", { class: "head" },
+    el("span", { class: r.ok ? "ok" : "bad", text: r.ok ? "✓" : "✗" }),
+    el("strong", { text: r.input.split("/").pop() }),
+    el("span", { class: "hint", text: r.ok ? `${r.seconds.toFixed(1)} s · ${r.matrix_source || ""}` : r.error })));
+  for (const [kind, path] of Object.entries(r.outputs || {})) {
+    const b = el("button", { class: "small", text: "Reveal" });
+    b.addEventListener("click", () => api("/api/reveal", { path }).catch(showBanner));
+    li.append(el("div", { class: "out" }, el("span", { text: `${kind}  ${path}`, title: path }), b));
+  }
+  return li;
+}
+
+async function runBuildProfile() {
+  setBusy(true); clearErrors(); setStatus("Measuring grey card…");
+  try {
+    const res = await call("build_camera_profile", { state, inputs }, (ev) => {
+      if (ev.event === "progress") setStatus(ev.message);
+    });
+    lastGrey = res;
+    $("grey-value").textContent = res.grey != null ? res.grey.toFixed(5) : "—";
+    $("grey-message").textContent = res.message + (res.ignored_options.length ? `\n\n(not used for measuring: ${res.ignored_options.join(" ")})` : "");
+    $("grey-use").disabled = res.grey == null; $("grey-copy").disabled = res.grey == null;
+    setStatus(res.ok ? "Measured." : "Measurement failed.", res.ok ? "var(--ok)" : "var(--bad)");
+    $("grey-dialog").showModal();
+  } catch (e) { setStatus(e.message, "var(--bad)"); }
+  finally { setBusy(false); }
+}
+
+// ------------------------------------------------------------- wiring
+$("cancel-btn").addEventListener("click", () => { api("/api/cancel").catch(showBanner); setStatus("Cancelling after the current file…"); });
+$("grey-close").addEventListener("click", () => $("grey-dialog").close());
+$("grey-copy").addEventListener("click", async () => {
+  const t = `--grey ${lastGrey.grey.toFixed(5)}`;
+  try { await navigator.clipboard.writeText(t); setStatus("Copied " + t); } catch { setStatus(t); }
+});
+$("grey-use").addEventListener("click", () => {
+  Object.assign(state, lastGrey.state_update); saveState();
+  $("grey-dialog").close(); refreshLayout();  // refreshLayout re-renders the live view
+  setStatus(`Camera profile: Others, --grey ${state.grey}`, "var(--ok)");
+});
+async function addPath() {
+  const v = $("add-path").value.trim(); if (!v) return;
+  inputs = await api("/api/inputs", { inputs: [...inputs, v] }); $("add-path").value = "";
+  renderFiles(); updateCommand(); scheduleLive();
+}
+$("add-btn").addEventListener("click", () => addPath().catch(showBanner));
+$("add-path").addEventListener("keydown", (e) => { if (e.key === "Enter") addPath().catch(showBanner); });
+
+setInterval(() => api("/api/heartbeat").then(() => $("banner").classList.add("hidden"))
+  .catch(() => showBanner(new Error("The panel server has stopped. Launch the panel again from Capture One (Scripts › SRawFujiLUT Panel)."))), 20000);
+
+(async function init() {
+  try {
+    const s = await api("/api/session");
+    state = s.state; inputs = s.inputs;
+    $("version").textContent = "v" + s.hello.version;
+    const chip = (ok, text, title) => el("span", { class: "chip " + (ok ? "ok" : "bad"), text, title });
+    $("chips").replaceChildren(
+      chip(!!s.hello.exiftool, s.hello.exiftool ? "exiftool" : "exiftool missing", s.hello.exiftool || "metadata will not be copied"),
+      chip(!!s.hello.adobe_dng_converter, s.hello.adobe_dng_converter ? "Adobe DNG Converter" : "no Adobe DNG Converter",
+           s.hello.adobe_dng_converter || "not found at its default location"));
+    renderFiles();
+    await refreshLayout();
+  } catch (e) { showBanner(e); }
+})();
+</script>
+</body>
+</html>

@@ -70,7 +70,10 @@ rotated) until the very last step of a preview JPEG. Orientation travels as the 
 | 6 | `writers`, `preview.write_jpeg` | files | uint16 TIFF + ICC, LinearRaw DNG, 8-bit sRGB JPEG |
 
 `pipeline.render_and_write()` implements stages 2–6 and is the **single code path** shared by
-full processing and preview. If you change a stage, change it there; never fork it.
+full processing, preview and live view (`write=False`: same arrays, no files). If you change
+a stage, change it there; never fork it. A new `PipelineConfig` field that changes the decoded
+or colour-solved image must be added to `LiveView.COLOUR_FIELDS`, or live view will reuse a
+stale decode.
 
 ### 2.2 Data objects
 
@@ -126,8 +129,10 @@ full processing and preview. If you change a stage, change it there; never fork 
 | `writers` | `write_tiff`, `write_linear_dng`, `to_uint16` | LinearRaw needs `planarconfig="contig"` |
 | `metadata` | `copy_metadata`, `exiftool_command` | excludes Orientation, thumbnails, ColorSpace |
 | `pipeline` | `PipelineConfig`, `solve_colour`, `render_and_write`, `process`, `measure_grey`, `output_paths` | colour priority: forward-matrix > adobe-dng > profile-dng > LibRaw |
-| `preview` | `preview`, `subsample`, `display_to_srgb`, `apply_orientation`, `write_jpeg` | work dir via `tempfile.mkdtemp`, removed in `finally` |
-| `cli` | `main`, `build_parser` | subcommands `process`, `measure`, `inspect-dng` |
+| `preview` | `preview`, `LiveView`, `preview_config`, `decode_subsampled`, `to_display`, `subsample`, `display_to_srgb`, `apply_orientation`, `write_jpeg` | work dir via `tempfile.mkdtemp`, removed in `finally`; `LiveView` caches decode per (file, mtime, size, factor, colour fields) and calls `render_and_write(write=False)`; JPEG name `<stem><lut_suffix>_preview.jpg` |
+| `bridge` | `option_specs`, `layout`, `validate`, `build_argv`, `process`, `build_camera_profile`, `serve`, `handle` | front-end contract, §12; never builds a `PipelineConfig` except through `cli._config` |
+| `panel` | `PanelApp`, `serve_panel` (+ `panel.html`) | localhost HTTP transport of the bridge for the HTML panel |
+| `cli` | `main`, `build_parser` | subcommands `process`, `measure`, `inspect-dng`, `bridge`, `panel` |
 
 ---
 
@@ -192,7 +197,7 @@ not against a previous run of our own code.
 | `test_cube_icc.py` | .cube parsing incl. Fujifilm header and missing final newline; axis order (exact at nodes with a non-separable LUT); tetrahedral = colour-science to 1e-6; identity LUT keeps neutrals neutral; ICC → sRGB via LittleCMS within 1/255 |
 | `test_dng_profile.py` | tag round trip; 1/CCT weighting; NeutralToXY recovers the illuminant; ideal linear camera gives exactly the Bradford-adapted colorimetry (ColorMatrix path anywhere, FM path at calibration illuminants); FM blend = spec formula; AB/CC handled |
 | `test_adobe_dng_and_pipeline.py` | converter wrapper (absolute paths, `.app` bundles, late writer, silent failure); full pipeline in all three colour modes on a synthetic scene; `measure`; CLI |
-| `test_preview.py` | box subsampling = block mean; sRGB conversion; orientation; preview leaves exactly one JPEG and no temp dirs (also with `--adobe-dng`); kept artifacts are what we claim; grey patch value in the JPEG |
+| `test_preview.py` | box subsampling = block mean; sRGB conversion; orientation; preview leaves exactly one JPEG and no temp dirs (also with `--adobe-dng`); kept artifacts are what we claim; grey patch value in the JPEG; JPEG name = LUT TIFF stem + `_preview`; live view = preview pixels, decode cached for LUT-side changes, re-decoded for colour changes, old frames and the directory removed |
 
 Key fixtures (`tests/conftest.py`):
 
@@ -230,6 +235,9 @@ nothing downstream changes. Add a node-exactness test like `test_axis_order_exac
 up automatically (as a temporary artifact).
 
 **A new CLI option:** config field → `build_parser` → `_config` → README → test through `main([...])`.
+It then appears in the panel (and any bridge front end) by itself. Use `type=float/int` and a
+`metavar` of `DIR`/`PATH`/`FILE` where it applies: the bridge reads them to pick the input
+kind. Options with `nargs="+"`/`"*"` are not supported by the bridge yet (it raises).
 
 ---
 
@@ -272,3 +280,38 @@ The pure modules are the golden reference for a firmware implementation of the l
 | `exiftool not found - metadata not copied` | install exiftool or pass `--exiftool PATH`; the printed command can be run later |
 | preview looks flat/grey | no `--cube` given: the preview shows the F-Log2 signal itself |
 | grey card measures with `WARNING … clipped` | card overexposed; remeasure at lower exposure |
+
+---
+
+## 12. Front ends: the bridge contract
+
+```
+panel.html ──HTTP (token, NDJSON)──▶ panel.py ─┐
+native C1 plugin (planned) ──stdin/stdout NDJSON──▶ bridge.serve ─┤──▶ bridge ops ──▶ cli.build_parser
+any script ──srawfujilut bridge call OP──────────────────────────┘        + cli._config + pipeline/preview
+```
+
+Rules that keep every front end identical to the CLI:
+
+* **No option knowledge outside `cli.py`.** `bridge.option_specs()` walks the `process` and
+  `measure` subparsers; `layout()` turns them into tick boxes + value boxes. Front ends draw
+  `layout` and send back a flat state dict (`lut_dir`, `lut`, `camera_profile`, `grey`,
+  `opt.<dest>`, `opt.<dest>.value`). `tests/test_panel.py::test_page_is_generic` fails if a
+  flag name appears in `panel.html`.
+* **Execution goes through the CLI parser.** `build_argv(state)` → `cli.build_parser().parse_args`
+  → `cli._config`; `test_state_gives_same_config_as_command_line` asserts the printed
+  command reproduces the same `PipelineConfig`. Values are passed as `--flag=value` so
+  negative numbers parse.
+* **Empty grey with profile *Others* = no `--grey` flag** (the parser default applies).
+  Named camera profiles live in `bridge.CAMERA_PROFILES`.
+* **Protocol hygiene.** stdout carries protocol lines only (`_protocol_stdout` moves fd 1 to
+  stderr for prints and child processes); every request gets exactly one `result`; `cancel`
+  is read by a separate thread and acts between files; a stale cancel never hits a later run.
+* **Versioning.** `bridge.PROTOCOL_VERSION` changes only for breaking changes (see
+  `NATIVE_PLUGIN_SPEC.md` §6.5).
+
+Tests: `test_bridge.py` (schema vs argparse, LUT listing incl. `._` files and F-Log2C
+headers, grey handling, CLI equivalence, validation keys, layout, end-to-end process =
+direct pipeline output bytes, preview, cancel, grey-card measure, serve protocol incl.
+cancel during a run, stdout purity) and `test_panel.py` (token/Host checks, NDJSON
+streaming, state persistence, one run at a time, idle exit).

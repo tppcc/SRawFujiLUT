@@ -136,13 +136,19 @@ def solve_colour(raw_path, cfg: PipelineConfig) -> ColourSolution:
                           "LibRaw rgb_cam (D65)")
 
 
+def lut_suffix(cfg: PipelineConfig) -> str:
+    """File-name suffix of LUT results: ``cfg.suffix`` if given, else ``_<LUT title>``
+    (sanitised), else "" when there is no LUT. Shared by the TIFF and the preview JPEG."""
+    if cfg.suffix is not None:
+        return cfg.suffix
+    cube = cfg.get_cube()
+    return "_" + "".join(c if c.isalnum() or c in "-_" else "_" for c in cube.title) if cube else ""
+
+
 def output_paths(raw_path: Path, cfg: PipelineConfig) -> dict:
     out_dir = Path(cfg.out_dir) if cfg.out_dir else raw_path.parent
-    cube = cfg.get_cube()
-    suffix = cfg.suffix if cfg.suffix is not None else (
-        "_" + "".join(c if c.isalnum() or c in "-_" else "_" for c in cube.title) if cube else "")
     stem = raw_path.stem
-    return dict(lut=out_dir / f"{stem}{suffix}.tif", flog2=out_dir / f"{stem}_FLog2.tif",
+    return dict(lut=out_dir / f"{stem}{lut_suffix(cfg)}.tif", flog2=out_dir / f"{stem}_FLog2.tif",
                 scene_dng=out_dir / f"{stem}_FGamut_linear.dng")
 
 
@@ -160,29 +166,31 @@ def log_colour(sol: ColourSolution) -> None:
 
 
 def render_and_write(cam_rgb: np.ndarray, sol: ColourSolution, raw_path: Path,
-                     cfg: PipelineConfig, paths: dict) -> tuple:
+                     cfg: PipelineConfig, paths: dict, write: bool = True) -> tuple:
     """Stages 2-6 on WB'd camera RGB: F-Gamut, reflectance, F-Log2, LUT, files.
 
-    Shared by :func:`process` (full resolution) and :func:`srawfujilut.preview.preview`
-    (subsampled). Returns (outputs dict, k, LUT output array or None, F-Log2 array).
+    Shared by :func:`process` (full resolution), :func:`srawfujilut.preview.preview`
+    (subsampled) and :class:`srawfujilut.preview.LiveView` (``write=False``: identical
+    arrays, no files). Returns (outputs dict, k, LUT output array or None, F-Log2 array).
     """
     d = sol.decoded
     fg = cam_rgb @ sol.matrix.T.astype(np.float32)
     k = reflectance_scale(cfg)
     log.info("[3]   reflectance scale k = %.4f; sensor clip = reflectance %.3f (%+.2f EV over grey)",
              k, k, np.log2(k / 0.18))
-    for p in paths.values():
-        p.parent.mkdir(parents=True, exist_ok=True)
+    if write:
+        for p in paths.values():
+            p.parent.mkdir(parents=True, exist_ok=True)
     outputs = {}
 
-    if cfg.write_scene_dng:
+    if write and cfg.write_scene_dng:
         write_linear_dng(paths["scene_dng"], fg, d.orientation, d.make, d.model, SOFTWARE)
         outputs["scene_dng"] = paths["scene_dng"]
 
     log.info("[4]   F-Log2 encode")
     logimg = flog2_encode(fg * np.float32(k)).astype(np.float32)
     del fg
-    if cfg.write_flog2:
+    if write and cfg.write_flog2:
         write_tiff(paths["flog2"], logimg, None, d.orientation, SOFTWARE,
                    "F-Log2 / F-Gamut, CV/1023", d.make, d.model)
         outputs["flog2"] = paths["flog2"]
@@ -192,11 +200,12 @@ def render_and_write(cam_rgb: np.ndarray, sol: ColourSolution, raw_path: Path,
     if cube is not None and cfg.write_lut:
         log.info("[5]   LUT %s (%d^3, tetrahedral)", cube.title, cube.size)
         out = cube.apply(logimg)
-        desc = (f"{cube.title}; colour={sol.source}; grey={cfg.grey:.4f}; ev={cfg.ev:+.2f}; "
-                f"display gamma {cfg.gamma:g}")
-        write_tiff(paths["lut"], out, make_icc(gamma=cfg.gamma), d.orientation, SOFTWARE, desc,
-                   d.make, d.model)
-        outputs["lut"] = paths["lut"]
+        if write:
+            desc = (f"{cube.title}; colour={sol.source}; grey={cfg.grey:.4f}; "
+                    f"ev={cfg.ev:+.2f}; display gamma {cfg.gamma:g}")
+            write_tiff(paths["lut"], out, make_icc(gamma=cfg.gamma), d.orientation, SOFTWARE,
+                       desc, d.make, d.model)
+            outputs["lut"] = paths["lut"]
     return outputs, k, out, logimg
 
 

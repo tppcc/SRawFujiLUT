@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "SRawFujiLUT"
-version = "0.2.0"
+version = "0.4.0"
 description = "Sony raw (ARW) -> scene-linear reflectance (F-Gamut) -> F-Log2 -> Fujifilm 3D LUT -> TIFF / linear DNG"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -25,6 +25,9 @@ srawfujilut = "srawfujilut.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+srawfujilut = ["panel.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

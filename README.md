@@ -44,7 +44,8 @@ pixel per 2×2 Bayer quad, no demosaic) → box-filtered to 1:N → written as a
 white-balanced linear camera RGB in a private work directory → the rest of the routine
 (F-Gamut, reflectance, F-Log2, LUT, plus any `--flog2`/`--scene-dng` intermediates) runs on
 that TIFF → the LUT result is converted to sRGB, rotated upright and saved as
-`<stem>_preview.jpg` (sRGB ICC embedded, metadata copied) → the work directory, including a
+`<stem><suffix>_preview.jpg` (named like the LUT TIFF: `--suffix`, default `_<LUT title>`;
+sRGB ICC embedded, metadata copied) → the work directory, including a
 converted Adobe DNG, is deleted. `--keep-dng DIR` still caches the DNG; `--keep-preview-artifacts`
 keeps the work directory for debugging. About 7× faster than full processing on a 12 MP raw.
 
@@ -58,9 +59,50 @@ result = process("DSC01234.ARW", cfg)       # result.matrix, result.white_xy, re
 
 from srawfujilut import preview
 pv = preview("DSC01234.ARW", cfg, factor=5)  # pv.jpeg, pv.size, pv.seconds
+
+from srawfujilut.preview import LiveView
+with LiveView() as lv:                       # 1:10 frames in /tmp, decode cached per raw
+    f = lv.render("DSC01234.ARW", cfg)       # f.jpeg, f.decode_cached
 ```
 
 Developer documentation: [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md).
+
+## Control panel and Capture One
+
+```bash
+srawfujilut panel DSC*.ARW          # opens the HTML panel in the browser on these files
+```
+
+The panel has the LUT directory and a dropdown of its `.cube` files, the camera profile
+(*Others* + a `--grey` box: empty = no `--grey` flag), a tick box for every CLI option (with
+a value box where the option takes one), **Process** (progress, cancel, per-file results
+with *Reveal*) and **Build Camera Profile** (measures the grey card in `--roi` and shows the
+`--grey` value in a pop-up, *Use this grey* fills it in). **Live view** (switch below the
+raw-file list) shows a 1:10 quick preview of one raw with the selected LUT and re-renders as
+you change settings: the decoded image is cached, so changing LUT, grey, EV or gamma takes a
+fraction of a second; only colour options decode again. Frames go to `/tmp/srawfujilut_live_*`
+and are deleted when the panel exits. The equivalent command line is shown live. Settings persist in `~/Library/Application Support/SRawFujiLUT/panel_state.json`.
+The server listens on 127.0.0.1 only, requires a per-launch token and exits two minutes
+after the tab is closed.
+
+Capture One (macOS, no Plugin SDK needed):
+
+```bash
+SRawFujiLUT/capture_one/install.sh            # or: install.sh /path/to/venv/bin/python
+```
+
+installs **Scripts › SRawFujiLUT Panel** (runs on the raw files of the selected images;
+run *Scripts › Update Script Menu* once) and `~/Applications/SRawFujiLUT Panel.app` for
+*Image › Open With*. Log: `~/Library/Logs/SRawFujiLUT/panel.log`.
+
+### Bridge for other front ends
+
+`srawfujilut bridge serve` speaks newline-delimited JSON on stdin/stdout (`layout`,
+`validate`, `command`, `process`, `build_camera_profile`, `live_view`, `cancel`, …); `srawfujilut bridge
+call OP '{"…": …}'` runs one op. The panel and the planned native Capture One plugin are both
+front ends of this one contract, and the option tick boxes are generated from this CLI's own
+argparse definition, so new flags appear everywhere automatically. Spec for the native
+plugin: [docs/NATIVE_PLUGIN_SPEC.md](docs/NATIVE_PLUGIN_SPEC.md).
 
 ## Colour sources (camera RGB → F-Gamut)
 
@@ -100,7 +142,8 @@ compensation and restore with `--ev`, the same trick as Fujifilm's high minimum 
 * `<stem>_<LUT title>.tif` – LUT result, 16-bit, ICC with BT.709 primaries and pure gamma
   (`--gamma`, default 2.4 ≈ BT.1886). Display-referred: keep it in TIFF, not DNG.
 * `<stem>_FLog2.tif` (`--flog2`) – F-Log2/F-Gamut code values for grading elsewhere.
-* `<stem>_preview.jpg` (`--preview`) – 1:N sRGB JPEG; the only file a preview leaves.
+* `<stem><suffix>_preview.jpg` (`--preview`) – 1:N sRGB JPEG; the only file a preview leaves
+  (e.g. `DSC01234_FLog2_to_ETERNA_preview.jpg`; `--suffix ""` gives `DSC01234_preview.jpg`).
 * `<stem>_FGamut_linear.dng` (`--scene-dng`) – LinearRaw DNG of linear F-Gamut
   (ColorMatrix1 = XYZ→BT.2020, D65), readable by raw converters.
 
@@ -122,7 +165,10 @@ src/srawfujilut/
   metadata.py     exiftool metadata copy
   pipeline.py     PipelineConfig, process(), render_and_write(), measure_grey()
   preview.py      --preview: subsampled TIFF -> rest of routine -> JPEG, cleanup
+  bridge.py       JSON front-end contract: layout, validate, process, grey-card measure
+  panel.py/.html  local HTML control panel on top of the bridge
   cli.py          `srawfujilut` command
+capture_one/      Capture One Scripts-menu / Open With launcher for the panel (macOS)
 tests/            pytest suite (synthetic cameras, fake Adobe converter, end-to-end)
 ```
 
