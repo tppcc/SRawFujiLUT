@@ -13,7 +13,7 @@ ARW ─LibRaw─▶ WB'd camera RGB ─M─▶ F-Gamut linear ─×k─▶ refle
 ## Install
 
 ```bash
-python -m pip install -e ".[test]"     # numpy, rawpy, tifffile, colour-science (+ pytest, pillow)
+python -m pip install -e ".[test]"     # numpy, rawpy, tifffile, colour-science, pillow (+ pytest)
 ```
 Optional external tools: **exiftool** (metadata copy) and **Adobe DNG Converter** (ForwardMatrix colour).
 
@@ -29,9 +29,24 @@ srawfujilut process DSC*.ARW --cube FLog2_to_REALA-ACE.cube --grey 0.1xxxx \
     --adobe-dng "/Applications/Adobe DNG Converter.app" --keep-dng dng_cache \
     -o rendered --flog2 --scene-dng
 
+# quick look: 1:5 preview JPEG, every intermediate deleted afterwards
+srawfujilut process DSC01234.ARW --cube FLog2_to_REALA-ACE.cube --grey 0.1xxxx --preview
+srawfujilut process DSC01234.ARW --cube FLog2_to_REALA-ACE.cube --preview 8   # 1:8
+
 # inspect the colour profile Adobe wrote for the camera
 srawfujilut inspect-dng dng_cache/DSC01234.dng
 ```
+
+### `--preview [N]`
+
+Runs the identical routine on a 1:N image (default N = 5): half-size LibRaw decode (one RGB
+pixel per 2×2 Bayer quad, no demosaic) → box-filtered to 1:N → written as a float32 TIFF of
+white-balanced linear camera RGB in a private work directory → the rest of the routine
+(F-Gamut, reflectance, F-Log2, LUT, plus any `--flog2`/`--scene-dng` intermediates) runs on
+that TIFF → the LUT result is converted to sRGB, rotated upright and saved as
+`<stem>_preview.jpg` (sRGB ICC embedded, metadata copied) → the work directory, including a
+converted Adobe DNG, is deleted. `--keep-dng DIR` still caches the DNG; `--keep-preview-artifacts`
+keeps the work directory for debugging. About 7× faster than full processing on a 12 MP raw.
 
 Python API:
 
@@ -40,7 +55,12 @@ from srawfujilut import PipelineConfig, process
 cfg = PipelineConfig(cube="FLog2_to_REALA-ACE.cube", grey=0.11, ev=2.0,
                      adobe_dng="/Applications/Adobe DNG Converter.app", write_flog2=True)
 result = process("DSC01234.ARW", cfg)       # result.matrix, result.white_xy, result.outputs
+
+from srawfujilut import preview
+pv = preview("DSC01234.ARW", cfg, factor=5)  # pv.jpeg, pv.size, pv.seconds
 ```
+
+Developer documentation: [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md).
 
 ## Colour sources (camera RGB → F-Gamut)
 
@@ -80,6 +100,7 @@ compensation and restore with `--ev`, the same trick as Fujifilm's high minimum 
 * `<stem>_<LUT title>.tif` – LUT result, 16-bit, ICC with BT.709 primaries and pure gamma
   (`--gamma`, default 2.4 ≈ BT.1886). Display-referred: keep it in TIFF, not DNG.
 * `<stem>_FLog2.tif` (`--flog2`) – F-Log2/F-Gamut code values for grading elsewhere.
+* `<stem>_preview.jpg` (`--preview`) – 1:N sRGB JPEG; the only file a preview leaves.
 * `<stem>_FGamut_linear.dng` (`--scene-dng`) – LinearRaw DNG of linear F-Gamut
   (ColorMatrix1 = XYZ→BT.2020, D65), readable by raw converters.
 
@@ -99,7 +120,8 @@ src/srawfujilut/
   icc.py          ICC v2 matrix/TRC profile
   writers.py      TIFF and LinearRaw DNG
   metadata.py     exiftool metadata copy
-  pipeline.py     PipelineConfig, process(), measure_grey()
+  pipeline.py     PipelineConfig, process(), render_and_write(), measure_grey()
+  preview.py      --preview: subsampled TIFF -> rest of routine -> JPEG, cleanup
   cli.py          `srawfujilut` command
 tests/            pytest suite (synthetic cameras, fake Adobe converter, end-to-end)
 ```
@@ -108,7 +130,7 @@ tests/            pytest suite (synthetic cameras, fake Adobe converter, end-to-
 
 ```bash
 pytest                                              # synthetic, no external files needed
-SRAWFIJILUT_TEST_RAW=/path/DSC.ARW SRAWFIJILUT_ADOBE_DNG="/Applications/Adobe DNG Converter.app" pytest
+SRAWFUJILUT_TEST_RAW=/path/DSC.ARW SRAWFUJILUT_ADOBE_DNG="/Applications/Adobe DNG Converter.app" pytest
 ```
 
 The suite checks F-Log2 against Fujifilm's table and colour-science, LUT axis order and
